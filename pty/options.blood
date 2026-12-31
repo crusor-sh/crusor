@@ -1,0 +1,24 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Options for spawning a child behind a PTY.
+@derive(std.Eq, std.Show)
+pub struct SpawnOptions {
+    pub cwd: str = ""
+    pub env: EnvPolicy = .Inherit
+    pub size: WinSize = WinSize.default()
+}
+
+pub fn SpawnOptions.new(size: WinSize) -> SpawnOptions {
+    SpawnOptions { cwd: "", env: .Inherit, size }
+}
+
+pub fn SpawnOptions.with_cwd(o: SpawnOptions, cwd: str) -> SpawnOptions {
+    SpawnOptions { cwd, ..o }
+}
+
+pub fn SpawnOptions.with_env(o: SpawnOptions, env: EnvPolicy) -> SpawnOptions {
+    SpawnOptions { env, ..o }
+}
