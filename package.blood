@@ -1,0 +1,19 @@
+Package {
+    name: "crusor"
+    version: "0.0.1"
+
+    // Default program for `blood run`.
+    // The matching `pub fn main()` will live under namespace `crusor`.
+    entry: "crusor.main"
+
+    // Least privilege for the root CLI.
+    // Add .Net / .Random / .Db / .Scheduler only when a package needs them.
+    caps: [
+        .Fs,
+        .Process,
+        .Env,
+        .Stdio,
+        .Tty,
+        .Clock
+    ]
+}
