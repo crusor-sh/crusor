@@ -1,0 +1,49 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Outcome of a terminated Pty child, avoiding POSIX `128 + sig` ambiguity.
+@derive(std.Eq, std.Hash, std.Show, Copy)
+pub enum ExitStatus {
+    Exited(u32),
+    Signaled(u32),
+    Unknown,
+}
+
+pub fn ExitStatus.is_success(s: ExitStatus) -> bool {
+    match s {
+        .Exited(code) => code == 0,
+        _ => false,
+    }
+}
+
+pub fn ExitStatus.code(s: ExitStatus) -> Option<u32> {
+    match s {
+        .Exited(code) => .Some(code),
+        _ => .None,
+    }
+}
+
+pub fn ExitStatus.signal(s: ExitStatus) -> Option<u32> {
+    match s {
+        .Signaled(sig) => .Some(sig),
+        _ => .None,
+    }
+}
+
+/// Decode a waitpid(2) status word into a portable ExitStatus.
+pub fn ExitStatus.from_wait_status(raw: i32) -> ExitStatus {
+    if raw == -1 {
+        return .Unknown
+    }
+    let low = raw & 0x7F
+    if low == 0 {
+        let code = (raw >> 8) & 0xFF
+        return .Exited(code.to_u32())
+    }
+    if low != 0x7F {
+        return .Signaled(low.to_u32())
+    }
+    .Unknown
+}
