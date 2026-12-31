@@ -1,0 +1,54 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Linear guard that forces every Pty handle to be closed or killed.
+priv struct PtyGuard {
+    priv owned: bool = true
+}
+
+/// An open pseudo-terminal with a spawned child process.
+/// Must be consumed by Pty.close(move p) or Pty.kill_and_close(move p).
+pub struct Pty {
+    priv guard: PtyGuard
+    priv master: i32
+    priv pid: ProcessId
+    priv cached_status: Option<ExitStatus> = .None
+    priv eof: bool = false
+    priv size: WinSize
+    priv env: EnvPolicy
+}
+
+@derive(std.Eq, std.Hash, std.Show, Copy)
+pub struct ProcessId {
+    priv raw: u32
+}
+
+pub fn ProcessId.raw(id: ProcessId) -> u32 {
+    id.raw
+}
+
+priv fn process_id_from_raw(raw: u32) -> ProcessId {
+    ProcessId { raw }
+}
+
+pub fn Pty.is_eof(p: Pty) -> bool {
+    p.eof
+}
+
+pub fn Pty.size(p: Pty) -> WinSize {
+    p.size
+}
+
+pub fn Pty.process_id(p: Pty) -> ProcessId {
+    p.pid
+}
+
+pub fn Pty.master_fd(p: Pty) -> i32 {
+    p.master
+}
+
+pub fn Pty.cached_status(p: Pty) -> Option<ExitStatus> {
+    p.cached_status
+}
