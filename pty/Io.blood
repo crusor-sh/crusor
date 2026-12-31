@@ -1,0 +1,62 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Append one read from the PTY master into `into`.
+pub fn Pty.read_some(
+    mut p: Pty,
+    mut into: Vec<u8>,
+) -> u64 needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let mut buf: [u8; 4096] = [0; 4096]
+    let n = loop {
+        let r = PtySys.read(p.master, &mut buf[0], 4096)
+        if r < 0 {
+            let err = std.os.errno()
+            if err == consts.EINTR {
+                continue
+            }
+            if err == consts.EIO {
+                p.eof = true
+                break 0
+            }
+            fail std.sys.IoError.from_errno(err)
+        }
+        break r.to_u64()
+    }
+    if n == 0 {
+        p.eof = true
+        return 0
+    }
+    into.extend_from_slice(buf[0..n.to_usize()])
+    n
+}
+
+/// Write all bytes to the PTY master, retrying partial writes and EINTR.
+pub fn Pty.write_all(
+    mut p: Pty,
+    bytes: view [u8],
+) -> () needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let mut offset: u64 = 0
+    while offset < bytes.len().to_u64() {
+        let n = loop {
+            let r = PtySys.write(
+                p.master,
+                &bytes[offset.to_usize()] as *const u8,
+                bytes.len() - offset.to_usize(),
+            )
+            if r < 0 {
+                let err = std.os.errno()
+                if err == consts.EINTR {
+                    continue
+                }
+                fail std.sys.IoError.from_errno(err)
+            }
+            break r.to_u64()
+        }
+        if n == 0 {
+            fail std.sys.IoError.BrokenPipe
+        }
+        offset += n
+    }
+}
