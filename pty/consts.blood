@@ -1,0 +1,35 @@
+// Copyright 2026 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+// Linux ioctl constants (x86_64 and aarch64 share these values).
+pub const TIOCSCTTY: u64 = 0x540E
+pub const TIOCSWINSZ: u64 = 0x5414
+pub const TIOCGWINSZ: u64 = 0x5413
+
+// open(2) flags.
+pub const O_RDWR: i32 = 0x0002
+pub const O_NOCTTY: i32 = 0x0100
+pub const O_CLOEXEC: i32 = 0x80000
+
+// termios local flags.
+pub const ICANON: u32 = 0x0002
+pub const ECHO: u32 = 0x0008
+
+// Signals.
+pub const SIGHUP: i32 = 1
+pub const SIGINT: i32 = 2
+pub const SIGQUIT: i32 = 3
+pub const SIGTERM: i32 = 15
+pub const SIGKILL: i32 = 9
+
+// waitpid(2) options.
+pub const WNOHANG: i32 = 1
+
+// errno values we special-case.
+pub const EINTR: i32 = 4
+pub const EIO: i32 = 5
+pub const ESRCH: i32 = 3
+pub const EAGAIN: i32 = 11
+pub const ENOSYS: i32 = 38
