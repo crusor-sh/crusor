@@ -1,0 +1,25 @@
+// Copyright 2026 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Terminal dimensions in character cells and optional pixel dimensions.
+@derive(std.Eq, std.Hash, std.Show, std.Default, Copy)
+pub struct WinSize {
+    pub rows: u16
+    pub cols: u16
+    pub xpixel: u16 = 0
+    pub ypixel: u16 = 0
+}
+
+pub fn WinSize.new(rows: u16, cols: u16) -> WinSize {
+    WinSize { rows, cols, xpixel: 0, ypixel: 0 }
+}
+
+pub fn WinSize.default() -> WinSize {
+    WinSize.new(24, 80)
+}
+
+pub fn WinSize.is_zero(s: WinSize) -> bool {
+    s.rows == 0 || s.cols == 0
+}
