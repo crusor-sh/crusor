@@ -1,0 +1,103 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Update the PTY window size (TIOCSWINSZ on glibc/Linux).
+pub fn Pty.resize(
+    p: Pty,
+    size: WinSize,
+) -> () needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let ws = WinSize.to_native(size)
+    if PtySys.ioctl(p.master, consts.TIOCSWINSZ, &ws as *const _ as u64) != 0 {
+        fail std.sys.IoError.from_errno(std.os.errno())
+    }
+}
+
+/// Deliver a signal to the child without closing the PTY.
+pub fn Pty.signal(
+    mut p: Pty,
+    sig: Signal,
+) -> () needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
+    if p.cached_status is .Some(_) {
+        return
+    }
+    if PtySys.kill(p.pid.raw().to_i32(), sig.to_number()) != 0 {
+        let err = std.os.errno()
+        if err == consts.ESRCH {
+            p.cached_status = .Some(.Unknown)
+            return
+        }
+        fail std.sys.IoError.from_errno(err)
+    }
+}
+
+/// Non-blocking wait. Caches the first observed ExitStatus.
+pub fn Pty.try_wait(
+    mut p: Pty,
+) -> Option<ExitStatus> needs { PtySys, std.os.Libc } {
+    if p.cached_status is .Some(status) {
+        return .Some(status)
+    }
+    let mut raw: i32 = 0
+    let r = PtySys.waitpid(p.pid.raw().to_i32(), &mut raw, consts.WNOHANG)
+    if r <= 0 {
+        return .None
+    }
+    let status = ExitStatus.from_wait_status(raw)
+    p.cached_status = .Some(status)
+    .Some(status)
+}
+
+/// Query the slave line discipline (ICANON/ECHO) via tcgetattr.
+pub fn Pty.line_mode(
+    p: Pty,
+) -> LineMode needs { PtySys, std.os.Libc } {
+    if p.eof || p.cached_status is .Some(_) {
+        return .Unknown
+    }
+    let mut termios: [u8; 64] = [0; 64]
+    if PtySys.tcgetattr(p.master, &mut termios[0]) != 0 {
+        return .Unknown
+    }
+    let lflag = std.bytes.read_u32_ne(termios, 12)
+    let icanon = (lflag & consts.ICANON) != 0
+    let echo = (lflag & consts.ECHO) != 0
+    .from_flags(icanon, echo)
+}
+
+pub fn Pty.echo_state(
+    p: Pty,
+) -> EchoState needs { PtySys, std.os.Libc } {
+    p.line_mode().echo_state()
+}
+
+/// Graceful close: wait up to 2000 ms, then escalate to SIGKILL.
+pub fn Pty.close(
+    move p: Pty,
+) -> ExitStatus needs { PtySys, std.os.Libc } {
+    if p.cached_status is .Some(status) {
+        _ = PtySys.close(p.master)
+        return status
+    }
+    let start = std.time.now_millis()
+    while std.time.now_millis() - start < 2000 {
+        if let .Some(status) = p.try_wait() {
+            _ = PtySys.close(p.master)
+            return status
+        }
+        std.time.sleep(std.time.millis(20))
+    }
+    _ = Pty.signal(mut p, .Kill)
+    _ = PtySys.close(p.master)
+    p.try_wait() ?? .Unknown
+}
+
+/// Forceful teardown: signal the child and close the master.
+pub fn Pty.kill_and_close(
+    move p: Pty,
+) -> ExitStatus needs { PtySys, std.os.Libc } {
+    _ = Pty.signal(mut p, .Kill)
+    _ = PtySys.close(p.master)
+    p.try_wait() ?? .Unknown
+}
