@@ -1,0 +1,28 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Host service backed by glibc PTY and process primitives.
+/// Shareable so it can cross worker boundaries.
+pub shareable extern service PtySys {
+    fn posix_openpt(flags: i32) -> i32 = "posix_openpt"
+    fn grantpt(fd: i32) -> i32 = "grantpt"
+    fn unlockpt(fd: i32) -> i32 = "unlockpt"
+    fn ptsname_r(fd: i32, buf: *mut u8, len: usize) -> i32 = "ptsname_r"
+    fn setsid() -> i32 = "setsid"
+    fn ioctl(fd: i32, request: u64, arg: u64) -> i32 = "ioctl"
+    fn fork() -> i32 = "fork"
+    fn execve(path: *const u8, argv: *const *const u8, envp: *const *const u8) -> i32 = "execve"
+    fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32 = "waitpid"
+    fn close(fd: i32) -> i32 = "close"
+    fn read(fd: i32, buf: *mut u8, len: usize) -> isize = "read"
+    fn write(fd: i32, buf: *const u8, len: usize) -> isize = "write"
+    fn tcgetattr(fd: i32, termios_p: *mut u8) -> i32 = "tcgetattr"
+    fn tcsetattr(fd: i32, optional_actions: i32, termios_p: *const u8) -> i32 = "tcsetattr"
+    fn kill(pid: i32, sig: i32) -> i32 = "kill"
+    fn getpid() -> i32 = "getpid"
+    fn dup2(oldfd: i32, newfd: i32) -> i32 = "dup2"
+    fn fcntl(fd: i32, cmd: i32, arg: i32) -> i32 = "fcntl"
+    fn _exit(status: i32) -> () = "_exit"
+}
