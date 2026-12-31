@@ -1,0 +1,84 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Spawn a program attached to a fresh glibc PTY.
+pub fn Pty.spawn(
+    program: str,
+    args: Vec<str>,
+    options: SpawnOptions,
+) -> Pty needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let master = PtySys.posix_openpt(consts.O_RDWR | consts.O_NOCTTY | consts.O_CLOEXEC)
+    if master < 0 {
+        fail std.sys.IoError.from_errno(std.os.errno())
+    }
+
+    if PtySys.grantpt(master) != 0 || PtySys.unlockpt(master) != 0 {
+        _ = PtySys.close(master)
+        fail std.sys.IoError.from_errno(std.os.errno())
+    }
+
+    let mut slave_buf: [u8; 128] = [0; 128]
+    if PtySys.ptsname_r(master, &mut slave_buf[0], 128) != 0 {
+        _ = PtySys.close(master)
+        fail std.sys.IoError.from_errno(std.os.errno())
+    }
+    let slave_path = std.bytes.to_str(slave_buf)
+
+    let ws = WinSize.to_native(options.size)
+    _ = PtySys.ioctl(master, consts.TIOCSWINSZ, &ws as *const _ as u64)
+
+    let pid = PtySys.fork()
+    if pid < 0 {
+        _ = PtySys.close(master)
+        fail std.sys.IoError.from_errno(std.os.errno())
+    }
+
+    if pid == 0 {
+        _ = PtySys.setsid()
+        let slave = std.os.open(slave_path, consts.O_RDWR, 0)
+        if slave < 0 {
+            PtySys._exit(127)
+        }
+        _ = PtySys.ioctl(slave, consts.TIOCSCTTY, 0)
+        _ = PtySys.dup2(slave, 0)
+        _ = PtySys.dup2(slave, 1)
+        _ = PtySys.dup2(slave, 2)
+        if slave > 2 {
+            _ = PtySys.close(slave)
+        }
+        let argv = build_argv(program, args)
+        let envp = build_env(options.env)
+        _ = PtySys.execve(argv[0], argv, envp)
+        PtySys._exit(127)
+    }
+
+    Pty {
+        guard: PtyGuard { owned: true },
+        master,
+        pid: process_id_from_raw(pid.to_u32()),
+        cached_status: .None,
+        eof: false,
+        size: options.size,
+        env: options.env,
+    }
+}
+
+priv fn build_argv(program: str, args: Vec<str>) -> Vec<*const u8> {
+    let mut out: Vec<*const u8> = []
+    out.push(program.as_cstr())
+    for a in args {
+        out.push(a.as_cstr())
+    }
+    out.push(0 as *const u8)
+    out
+}
+
+priv fn build_env(policy: EnvPolicy) -> Vec<*const u8> {
+    match policy {
+        .Inherit => std.os.environ(),
+        .Overlay { set, unset } => std.os.build_env(set, unset),
+        .Clear(vars) => std.os.build_env(vars, []),
+    }
+}
