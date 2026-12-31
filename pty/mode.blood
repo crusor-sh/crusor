@@ -1,0 +1,47 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Combined ICANON/ECHO line-discipline state of the PTY slave.
+@derive(std.Eq, std.Hash, std.Show, Copy)
+pub enum LineMode {
+    CanonicalEcho,
+    CanonicalNoEcho,
+    RawEcho,
+    RawNoEcho,
+    Unknown,
+}
+
+/// Echo state derived from LineMode.
+@derive(std.Eq, std.Hash, std.Show, Copy)
+pub enum EchoState {
+    Enabled,
+    Disabled,
+    Unknown,
+}
+
+pub fn LineMode.from_flags(icanon: bool, echo: bool) -> LineMode {
+    match (icanon, echo) {
+        (true, true) => .CanonicalEcho,
+        (true, false) => .CanonicalNoEcho,
+        (false, true) => .RawEcho,
+        (false, false) => .RawNoEcho,
+    }
+}
+
+/// True only for CanonicalNoEcho (e.g. sudo, ssh, read -s).
+pub fn LineMode.is_password_prompt(m: LineMode) -> bool {
+    match m {
+        .CanonicalNoEcho => true,
+        _ => false,
+    }
+}
+
+pub fn LineMode.echo_state(m: LineMode) -> EchoState {
+    match m {
+        .CanonicalEcho | .RawEcho => .Enabled,
+        .CanonicalNoEcho | .RawNoEcho => .Disabled,
+        .Unknown => .Unknown,
+    }
+}
