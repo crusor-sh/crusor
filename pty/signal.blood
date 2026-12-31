@@ -1,0 +1,33 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+/// Portable termination or job-control signal delivered to a Pty child.
+@derive(std.Eq, std.Hash, std.Show, Copy)
+pub enum Signal {
+    Hangup,
+    Interrupt,
+    Quit,
+    Terminate,
+    Kill,
+}
+
+/// Map a portable signal to its Linux signal number.
+pub fn Signal.to_number(s: Signal) -> i32 {
+    match s {
+        .Hangup => consts.SIGHUP,
+        .Interrupt => consts.SIGINT,
+        .Quit => consts.SIGQUIT,
+        .Terminate => consts.SIGTERM,
+        .Kill => consts.SIGKILL,
+    }
+}
+
+/// Whether this signal is a hard kill that cannot be caught.
+pub fn Signal.is_forced(s: Signal) -> bool {
+    match s {
+        .Kill => true,
+        _ => false,
+    }
+}
