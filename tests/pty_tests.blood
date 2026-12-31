@@ -1,0 +1,32 @@
+// Copyright 2027 The Crusor Authors
+// SPDX-License-Identifier: Apache-2.0
+
+namespace pty
+
+test "WinSize.new sets cell dimensions and zero pixels" {
+    let s = WinSize.new(24, 80)
+    assert s.rows == 24
+    assert s.cols == 80
+    assert s.xpixel == 0
+    assert s.ypixel == 0
+}
+
+test "ExitStatus decodes exited status" {
+    let s = ExitStatus.from_wait_status(42 << 8)
+    assert s is .Exited(42)
+    assert s.is_success() == false
+    assert s.code() == .Some(42)
+}
+
+test "ExitStatus decodes signaled status" {
+    let s = ExitStatus.from_wait_status(9)
+    assert s is .Signaled(9)
+    assert s.signal() == .Some(9)
+}
+
+test "LineMode password prompt predicate" {
+    assert LineMode.CanonicalNoEcho.is_password_prompt() == true
+    assert LineMode.RawNoEcho.is_password_prompt() == false
+    assert LineMode.CanonicalEcho.echo_state() == .Enabled
+    assert LineMode.RawNoEcho.echo_state() == .Disabled
+}
